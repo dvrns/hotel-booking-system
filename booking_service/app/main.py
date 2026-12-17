@@ -1,4 +1,5 @@
 from .kafka_producer import publish_event
+from .room_client import reserve_room, release_room
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -27,6 +28,14 @@ def create_booking(data: BookingCreate, db: Session = Depends(get_db)):
     db.add(booking)
     db.commit()
     db.refresh(booking)
+
+    try:
+        reserve_room(booking)
+    except HTTPException:
+        booking.status = "REJECTED"
+        db.commit()
+        raise
+
     publish_event("booking.created", {
         "event_type": "BookingCreated",
         "booking_id": booking.id,
@@ -65,6 +74,14 @@ def cancel_booking(booking_id: int, db: Session = Depends(get_db)):
 
     if not booking:
         raise HTTPException(404, "Booking not found")
+
+    if booking.status == "CANCELLED":
+        return booking
+
+    if booking.status == "CONFIRMED":
+        raise HTTPException(409, "Paid booking requires refund")
+
+    release_room(booking)
 
     booking.status = "CANCELLED"
     db.commit()

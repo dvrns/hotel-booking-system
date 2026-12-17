@@ -81,6 +81,10 @@ class RoomAvailability(Base):
         nullable=False
     )
 
+    booking_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, index=True
+    )
+
     room: Mapped["Room"] = relationship(
         back_populates="availability"
     )

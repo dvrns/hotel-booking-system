@@ -36,3 +36,4 @@ class RoomResponse(RoomCreate):
 class RoomReservationRequest(BaseModel):
     check_in: date
     check_out: date
+    booking_id: int | None = Field(default=None, gt=0)

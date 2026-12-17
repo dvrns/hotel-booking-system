@@ -3,6 +3,7 @@ import json
 from kafka import KafkaConsumer
 from .database import SessionLocal
 from .models import Booking
+from .room_client import release_room
 
 consumer = KafkaConsumer(
     "payment.completed",
@@ -24,10 +25,13 @@ for message in consumer:
         ).with_for_update().first()
 
         if booking and booking.status == "PENDING":
-            booking.status = (
-                "CONFIRMED" if event["status"] == "COMPLETED"
-                else "REJECTED"
-            )
+            if event["status"] == "COMPLETED":
+                booking.status = "CONFIRMED"
+            elif event["status"] == "FAILED":
+                release_room(booking)
+                booking.status = "REJECTED"
+            else:
+                raise ValueError("Unknown payment status")
             db.commit()
             print("Booking updated:", booking.id, booking.status, flush=True)
 
