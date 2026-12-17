@@ -194,7 +194,8 @@ def reserve_room(
             availability = RoomAvailability(
                 room_id=room_id,
                 date=current_date,
-                status="booked"
+                status="booked",
+                booking_id=data.booking_id
             )
 
             db.add(availability)
@@ -233,3 +234,41 @@ def reserve_room(
     except Exception:
         db.rollback()
         raise
+
+
+@router.delete("/rooms/{room_id}/reservations/{booking_id}")
+def release_room(
+    room_id: int,
+    booking_id: int,
+    db: Session = Depends(get_db)
+):
+    room = db.scalar(
+        select(Room)
+        .where(Room.id == room_id)
+        .with_for_update()
+    )
+
+    if not room:
+        raise HTTPException(404, "Room not found")
+
+    reservations = db.scalars(
+        select(RoomAvailability).where(
+            RoomAvailability.room_id == room_id,
+            RoomAvailability.booking_id == booking_id,
+            RoomAvailability.status == "booked"
+        )
+    ).all()
+
+    released = len(reservations)
+
+    for reservation in reservations:
+        db.delete(reservation)
+
+    db.commit()
+
+    return {
+        "room_id": room_id,
+        "booking_id": booking_id,
+        "released_nights": released,
+        "status": "released"
+    }

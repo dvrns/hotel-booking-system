@@ -1,4 +1,5 @@
 from .kafka_producer import publish_event
+from .booking_client import validate_booking
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -41,6 +42,15 @@ def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
     if existing:
         return check_existing(existing)
 
+    previous = db.query(Payment).filter_by(
+        booking_id=data.booking_id
+    ).first()
+
+    if previous:
+        raise HTTPException(409, "Booking already has a payment")
+
+    validate_booking(data.booking_id)
+
     payment = Payment(
         booking_id=data.booking_id,
         amount=data.amount,
@@ -70,6 +80,13 @@ def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
         ).first()
         if existing:
             return check_existing(existing)
+
+        previous = db.query(Payment).filter_by(
+            booking_id=data.booking_id
+        ).first()
+
+        if previous:
+            raise HTTPException(409, "Booking already has a payment")
         raise
 
 
